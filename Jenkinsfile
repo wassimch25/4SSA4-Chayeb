@@ -6,72 +6,59 @@ pipeline {
         maven 'M2_HOME'
     }
 
+    // Declenchement automatique : Jenkins verifie le repo GitHub toutes les 2 minutes
+    // et lance le pipeline des qu'un nouveau push est detecte.
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
     environment {
-        // Format imposé par l'énoncé : nomprenom_classe_nomProjet (Docker Hub exige des minuscules)
-        registry = "wassimchaieb2004/chayebwassim-4ssa4-gestion-projets"
+        // Format impose : nomprenom_classe_nomProjet (Docker Hub exige des minuscules)
+        registry           = "wassimchaieb2004/chayebwassim-4ssa4-tpdependencyinjection"
         registryCredential = 'dockerHub'
-        dockerImage = ''
+        dockerImage        = ''
     }
 
     stages {
 
-        stage('GIT') {
+        stage('Checkout') {
             steps {
-                echo 'Récupération du code depuis GitHub...'
+                echo 'Recuperation du code source depuis GitHub...'
                 checkout scm
             }
         }
 
-        stage('MVN CLEAN') {
+        stage('Build') {
             steps {
-                echo 'Cleaning Maven project...'
-                dir('backend') {
-                    sh 'mvn clean'
+                echo 'Compilation et construction du projet Spring Boot...'
+                sh 'mvn clean package -DskipTests'
+            }
+        }
+
+        stage('Tests') {
+            steps {
+                echo 'Execution des tests unitaires...'
+                sh 'mvn test'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
                 }
             }
         }
 
-        stage('ARTIFACT CONSTRUCTION') {
+        stage('Docker Build') {
             steps {
-                echo 'Building Spring Boot application...'
-                dir('backend') {
-                    sh 'mvn package -DskipTests'
-                }
-            }
-        }
-
-        stage('UNIT TESTS') {
-            steps {
-                echo 'Running unit tests...'
-                dir('backend') {
-                    sh 'mvn test'
-                }
-            }
-        }
-
-        // stage('SONARQUBE ANALYSIS') : sera ajouté quand le serveur SonarQube sera installé
-        // stage('SONARQUBE ANALYSIS') {
-        //     steps {
-        //         dir('backend') {
-        //             withSonarQubeEnv('SonarQube') {
-        //                 sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar -Dsonar.projectKey=gestion-projets'
-        //             }
-        //         }
-        //     }
-        // }
-
-        stage('BUILD DOCKER IMAGE') {
-            steps {
-                echo 'Building Docker image...'
+                echo 'Construction de l image Docker...'
                 script {
                     dockerImage = docker.build("${registry}:${BUILD_NUMBER}")
                 }
             }
         }
 
-        stage('PUSH TO DOCKER HUB') {
+        stage('Docker Push') {
             steps {
-                echo 'Pushing image to Docker Hub...'
+                echo 'Publication de l image sur Docker Hub...'
                 script {
                     docker.withRegistry('', registryCredential) {
                         dockerImage.push()
@@ -80,11 +67,17 @@ pipeline {
                 }
             }
         }
+    }
 
-        stage('CLEAN DOCKER IMAGE') {
-            steps {
-                sh "docker rmi ${registry}:${BUILD_NUMBER} || true"
-            }
+    post {
+        always {
+            sh "docker rmi ${registry}:${BUILD_NUMBER} ${registry}:latest || true"
+        }
+        success {
+            echo 'Pipeline termine avec succes : image disponible sur Docker Hub.'
+        }
+        failure {
+            echo 'Le pipeline a echoue : voir les logs ci-dessus.'
         }
     }
 }

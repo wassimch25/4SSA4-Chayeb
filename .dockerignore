@@ -1,4 +1,7 @@
-frontend
-backend/backend
-backend/src
 .git
+.idea
+.vscode
+captures_atelier6
+tpDependencyInjection/src
+tpDependencyInjection/.idea
+tpDependencyInjection/.settings
