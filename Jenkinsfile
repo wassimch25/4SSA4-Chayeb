@@ -10,6 +10,7 @@ pipeline {
     // et lance le pipeline des qu'un nouveau push est detecte.
     triggers {
         pollSCM('H/2 * * * *')
+        githubPush()
     }
 
     environment {
