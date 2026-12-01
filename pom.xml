@@ -9,6 +9,14 @@
     <version>1.0</version>
     <packaging>pom</packaging>
 
+    <!-- Atelier 5 : configuration SonarQube (le token est fourni par Jenkins via withSonarQubeEnv, jamais dans le code) -->
+    <properties>
+        <sonar.host.url>http://192.168.56.10:9000</sonar.host.url>
+        <sonar.projectKey>tpDependencyInjection</sonar.projectKey>
+        <sonar.projectName>tpDependencyInjection</sonar.projectName>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/tpDependencyInjection/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+    </properties>
+
     <modules>
         <module>tpDependencyInjection</module>
     </modules>

@@ -6,8 +6,7 @@ pipeline {
         maven 'M2_HOME'
     }
 
-    // Declenchement automatique : Jenkins verifie le repo GitHub toutes les 2 minutes
-    // et lance le pipeline des qu'un nouveau push est detecte.
+    // Declenchement automatique : webhook GitHub (githubPush) + verification toutes les 2 minutes (pollSCM)
     triggers {
         pollSCM('H/2 * * * *')
         githubPush()
@@ -22,7 +21,7 @@ pipeline {
 
     stages {
 
-        stage('Checkout') {
+        stage('GIT') {
             steps {
                 echo 'Recuperation du code source depuis GitHub...'
                 checkout scm
@@ -31,20 +30,45 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Compilation et construction du projet Spring Boot...'
-                sh 'mvn clean package -DskipTests'
+                echo 'Compilation du projet Spring Boot...'
+                sh 'mvn clean compile'
             }
         }
 
         stage('Tests') {
             steps {
-                echo 'Execution des tests unitaires...'
+                echo 'Execution des tests unitaires (+ rapport de couverture JaCoCo)...'
                 sh 'mvn test'
             }
             post {
                 always {
                     junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
                 }
+            }
+        }
+
+        stage('SonarQube') {
+            steps {
+                echo 'Analyse de la qualite du code avec SonarQube...'
+                withSonarQubeEnv('SonarQube') {
+                    sh 'mvn sonar:sonar'
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                echo 'Attente du resultat du Quality Gate...'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                echo 'Construction du livrable (jar)...'
+                sh 'mvn package -DskipTests'
             }
         }
 
@@ -75,7 +99,7 @@ pipeline {
             sh "docker rmi ${registry}:${BUILD_NUMBER} ${registry}:latest || true"
         }
         success {
-            echo 'Pipeline termine avec succes : image disponible sur Docker Hub.'
+            echo 'Pipeline termine avec succes : Quality Gate OK et image disponible sur Docker Hub.'
         }
         failure {
             echo 'Le pipeline a echoue : voir les logs ci-dessus.'
