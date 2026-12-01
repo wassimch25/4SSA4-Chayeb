@@ -51,7 +51,7 @@ pipeline {
             steps {
                 echo 'Analyse de la qualite du code avec SonarQube...'
                 withSonarQubeEnv('SonarQube') {
-                    sh 'mvn sonar:sonar'
+                    sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar'
                 }
             }
         }
